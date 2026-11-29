@@ -1,0 +1,20 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:paddingTop="6dp" android:paddingBottom="6dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:background="@drawable/card" android:padding="16dp">
+
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+    <TextView android:id="@+id/dates" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="2dp" />
+    <ProgressBar android:id="@+id/progress" style="@android:style/Widget.ProgressBar.Horizontal"
+        android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="12dp"
+        android:progressDrawable="@drawable/progress" />
+    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="14sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp" />
+    <Button android:id="@+id/toggle" android:layout_width="match_parent" android:layout_height="48dp"
+        android:layout_marginTop="12dp" android:textAllCaps="false" android:textSize="15sp"
+        android:stateListAnimator="@null" android:focusable="false" />
+</LinearLayout>
+</FrameLayout>

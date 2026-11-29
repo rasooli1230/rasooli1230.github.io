@@ -1,0 +1,44 @@
+<resources>
+    <string name="app_name">Day Tracker</string>
+    <string name="channel_name">Daily tasks</string>
+    <string name="channel_desc">Always-on reminder of today\'s tasks</string>
+    <string name="no_tasks_title">Day Tracker</string>
+    <string name="no_tasks_text">No tasks yet. Tap to add one.</string>
+    <string name="notif_todo">Day %1$d of %2$d · Not done yet</string>
+    <string name="notif_done">Day %1$d of %2$d · Done for today</string>
+    <string name="ends_on">Ends %1$s</string>
+    <string name="mark_done">Mark done</string>
+    <string name="undo">Undo</string>
+    <plurals name="starts_in">
+        <item quantity="one">Starts tomorrow (%2$s) · %3$d days</item>
+        <item quantity="other">Starts in %1$d days (%2$s) · %3$d days</item>
+    </plurals>
+    <string name="widget_summary">%1$d/%2$d done today</string>
+    <string name="widget_active">Day %1$d of %2$d · %3$d left</string>
+    <string name="widget_upcoming">Starts %1$s · %2$d days</string>
+    <string name="widget_empty">No tasks yet. Tap to add one.</string>
+    <string name="add_task">+ New task</string>
+    <string name="empty_list">No tasks yet.\nTap \"+ New task\" to start one.</string>
+    <string name="new_task">New task</string>
+    <string name="edit_task">Edit task</string>
+    <string name="task_name">Task name (e.g. Workout)</string>
+    <string name="start_label">Start date</string>
+    <string name="length_label">How long?</string>
+    <string name="by_days">Number of days</string>
+    <string name="by_end">Until a date</string>
+    <string name="days_hint">Number of days</string>
+    <string name="summary">%1$s → %2$s\n%3$d days</string>
+    <string name="invalid_days">Choose at least 1 day (end date can\'t be before start)</string>
+    <string name="need_name">Give the task a name</string>
+    <string name="save">Save</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="delete_confirm">Delete \"%1$s\"?</string>
+    <string name="date_range">%1$s → %2$s</string>
+    <string name="status_active">Day %1$d of %2$d · done %3$d days · %4$d left</string>
+    <string name="finished">Finished! Done %1$d of %2$d days</string>
+    <string name="mark_done_today">Mark today as done</string>
+    <string name="done_undo">✓ Done today (tap to undo)</string>
+    <string name="perm_denied">Allow notifications in Settings so your tasks can show in the notification bar.</string>
+    <string name="hint">Tap a task to edit or delete it.</string>
+</resources>
