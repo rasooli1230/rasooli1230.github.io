@@ -56,4 +56,16 @@
     <string name="status_forever">%1$s · done %2$d times</string>
     <string name="not_today">Not today · next %1$s</string>
     <string name="since">Since %1$s · no end date</string>
+    <string name="reminder_channel">Task reminders</string>
+    <string name="reminder_channel_desc">Alerts before a task\'s time until it is done</string>
+    <string name="remind_now">Time for %1$s!</string>
+    <string name="remind_hour">%1$s in 1 hour</string>
+    <string name="remind_hours">%1$s in %2$d hours</string>
+    <string name="remind_minutes">%1$s in %2$d minutes</string>
+    <string name="remind_text">Due at %1$s · not done yet</string>
+    <string name="time_label">Reminder time</string>
+    <string name="no_time">No reminder (tap to set)</string>
+    <string name="time_set">⏰ %1$s</string>
+    <string name="time_hint">Alerts 2 h, 1 h and 30 min before, and at the time, until it\'s done.</string>
+    <string name="clear">Clear</string>
 </resources>

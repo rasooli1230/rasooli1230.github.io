@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -100,6 +101,10 @@ class MainActivity : Activity() {
         val endBtn = v.findViewById<Button>(R.id.end_date)
         val summary = v.findViewById<TextView>(R.id.summary)
         val weekdayHint = v.findViewById<TextView>(R.id.weekday_hint)
+        val timeBtn = v.findViewById<Button>(R.id.time)
+        val timeClear = v.findViewById<Button>(R.id.time_clear)
+        val timeHint = v.findViewById<TextView>(R.id.time_hint)
+        var timeMin = existing?.timeMin ?: -1
         val chips = listOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
             .map { v.findViewById<ToggleButton>(it) }
 
@@ -118,6 +123,9 @@ class MainActivity : Activity() {
         }
 
         fun refresh() {
+            timeBtn.text = if (timeMin >= 0) getString(R.string.time_set, Store.time(this, timeMin)) else getString(R.string.no_time)
+            timeClear.visibility = if (timeMin >= 0) View.VISIBLE else View.GONE
+            timeHint.visibility = timeClear.visibility
             startBtn.text = Store.longDate(start)
             endBtn.text = Store.longDate(end)
             daysInput.visibility = if (byDays.isChecked) View.VISIBLE else View.GONE
@@ -142,6 +150,12 @@ class MainActivity : Activity() {
 
         startBtn.setOnClickListener { pick(start) { start = it; if (end < start) end = start } }
         endBtn.setOnClickListener { pick(end) { end = it } }
+        timeBtn.setOnClickListener {
+            val init = if (timeMin >= 0) timeMin else 9 * 60
+            TimePickerDialog(this, { _, h, m -> timeMin = h * 60 + m; refresh() }, init / 60, init % 60,
+                android.text.format.DateFormat.is24HourFormat(this)).show()
+        }
+        timeClear.setOnClickListener { timeMin = -1; refresh() }
         listOf(byDays, byEnd, byForever).forEach { it.setOnCheckedChangeListener { _, _ -> refresh() } }
         chips.forEach { it.setOnCheckedChangeListener { _, _ -> refresh() } }
         daysInput.addTextChangedListener(object : android.text.TextWatcher {
@@ -170,8 +184,8 @@ class MainActivity : Activity() {
                     else -> {
                         val all = Store.load(this)
                         val t = all.firstOrNull { it.id == existing?.id }
-                        if (t != null) { t.name = n; t.startDay = start; t.days = d; t.weekdays = w }
-                        else all.add(Task(Store.newId(this), n, start, d, weekdays = w))
+                        if (t != null) { t.name = n; t.startDay = start; t.days = d; t.weekdays = w; t.timeMin = timeMin }
+                        else all.add(Task(Store.newId(this), n, start, d, weekdays = w, timeMin = timeMin))
                         Store.save(this, all)
                         changed()
                         dialog.dismiss()
@@ -199,7 +213,8 @@ class MainActivity : Activity() {
 
             val range = if (task.forever) getString(R.string.since, Store.longDate(task.startDay))
                         else getString(R.string.date_range, Store.longDate(task.startDay), Store.longDate(task.endDay))
-            dates.text = range + "\n" + task.weekdayLabel()
+            dates.text = range + "\n" + task.weekdayLabel() +
+                (if (task.hasTime) " · ⏰ " + Store.time(this@MainActivity, task.timeMin) else "")
             progress.visibility = if (task.forever) View.GONE else View.VISIBLE
             progress.max = if (task.forever) 1 else maxOf(1, task.scheduledCount())
             toggle.setOnClickListener { Store.toggleToday(this@MainActivity, task.id); changed() }

@@ -19,8 +19,11 @@ data class Task(
     var startDay: Long,              // LocalDate.toEpochDay()
     var days: Int,                   // 0 = no end date (repeats forever)
     val done: MutableSet<Long> = mutableSetOf(),
-    var weekdays: Int = ALL_WEEKDAYS // bit 0 = Monday … bit 6 = Sunday
+    var weekdays: Int = ALL_WEEKDAYS, // bit 0 = Monday … bit 6 = Sunday
+    var timeMin: Int = -1            // reminder time as minutes after midnight, -1 = none
 ) {
+    val hasTime: Boolean get() = timeMin >= 0
+
     val forever: Boolean get() = days <= 0
     val endDay: Long get() = if (forever) Long.MAX_VALUE else startDay + days - 1
 
@@ -77,6 +80,7 @@ data class Task(
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("name", name); put("start", startDay); put("days", days)
         put("weekdays", weekdays)
+        put("time", timeMin)
         put("done", JSONArray(done.sorted()))
     }
 
@@ -86,7 +90,7 @@ data class Task(
             val set = mutableSetOf<Long>()
             for (i in 0 until arr.length()) set.add(arr.getLong(i))
             return Task(o.getInt("id"), o.getString("name"), o.getLong("start"), o.getInt("days"), set,
-                o.optInt("weekdays", ALL_WEEKDAYS))
+                o.optInt("weekdays", ALL_WEEKDAYS), o.optInt("time", -1))
         }
     }
 }
@@ -102,6 +106,11 @@ object Store {
     private val longFmt = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy")
     fun shortDate(day: Long): String = LocalDate.ofEpochDay(day).format(shortFmt)
     fun longDate(day: Long): String = LocalDate.ofEpochDay(day).format(longFmt)
+    fun time(ctx: Context, min: Int): String {
+        val t = java.time.LocalTime.of(min / 60, min % 60)
+        val pattern = if (android.text.format.DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm a"
+        return t.format(DateTimeFormatter.ofPattern(pattern))
+    }
 
     fun load(ctx: Context): MutableList<Task> {
         val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TASKS, "[]")

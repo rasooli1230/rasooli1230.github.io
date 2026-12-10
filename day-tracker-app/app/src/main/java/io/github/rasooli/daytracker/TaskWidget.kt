@@ -40,8 +40,9 @@ class TaskWidget : AppWidgetProvider() {
                 val row = RemoteViews(ctx.packageName, R.layout.widget_row)
                 if (task.isDueToday(today)) {
                     val done = task.isDoneToday(today)
-                    val sub = if (task.forever) task.weekdayLabel()
+                    var sub = if (task.forever) task.weekdayLabel()
                               else ctx.getString(R.string.widget_active, task.scheduledCount(today), task.scheduledCount(), task.daysLeft(today))
+                    if (task.hasTime) sub = Store.time(ctx, task.timeMin) + " · " + sub
                     row.setTextViewText(R.id.row_title, if (done) Notifier.struck(task.name) else task.name)
                     row.setTextViewText(R.id.row_sub, sub)
                     row.setImageViewResource(R.id.row_check, if (done) R.drawable.ic_check_circle else R.drawable.ic_circle)

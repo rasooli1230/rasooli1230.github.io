@@ -100,10 +100,13 @@ object Notifier {
                 .setGroupSummary(true)
                 .build())
         }
+        // Keep a reminder alert only while its task is still due today and not done.
+        due.filter { it.hasTime && !it.isDoneToday(today) }.forEach { keep.add(Reminders.notificationId(it)) }
         try {
             nm.activeNotifications.filter { it.id !in keep }.forEach { nm.cancel(it.id) }
         } catch (_: Exception) { }
 
+        Reminders.schedule(ctx)
         TaskWidget.updateAll(ctx)
         scheduleMidnight(ctx)
     }
@@ -120,8 +123,9 @@ object Notifier {
 
     private fun child(ctx: Context, task: Task, today: Long, index: Int): Notification {
         val done = task.isDoneToday(today)
-        val info = if (task.forever) task.weekdayLabel()
+        var info = if (task.forever) task.weekdayLabel()
                    else ctx.getString(R.string.day_of, task.scheduledCount(today), task.scheduledCount())
+        if (task.hasTime) info += " · " + Store.time(ctx, task.timeMin)
         val status = ctx.getString(if (done) R.string.done_today else R.string.not_done_yet)
         val b = base(ctx)
             .setSmallIcon(if (done) R.drawable.ic_stat_check else R.drawable.ic_stat_circle)
