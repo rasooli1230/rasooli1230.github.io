@@ -13,12 +13,43 @@
         android:textColor="@color/primary" android:textSize="16sp" />
 
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="@string/weekdays_label" android:layout_marginTop="8dp" android:textColor="@color/text_secondary" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="6dp">
+        <ToggleButton android:id="@+id/wd0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
+            android:layout_margin="2dp" android:background="@drawable/chip" android:textColor="@color/chip_text"
+            android:textOn="M" android:textOff="M" android:textSize="14sp" android:checked="true" android:stateListAnimator="@null" />
+        <ToggleButton android:id="@+id/wd1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
+            android:layout_margin="2dp" android:background="@drawable/chip" android:textColor="@color/chip_text"
+            android:textOn="T" android:textOff="T" android:textSize="14sp" android:checked="true" android:stateListAnimator="@null" />
+        <ToggleButton android:id="@+id/wd2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
+            android:layout_margin="2dp" android:background="@drawable/chip" android:textColor="@color/chip_text"
+            android:textOn="W" android:textOff="W" android:textSize="14sp" android:checked="true" android:stateListAnimator="@null" />
+        <ToggleButton android:id="@+id/wd3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
+            android:layout_margin="2dp" android:background="@drawable/chip" android:textColor="@color/chip_text"
+            android:textOn="T" android:textOff="T" android:textSize="14sp" android:checked="true" android:stateListAnimator="@null" />
+        <ToggleButton android:id="@+id/wd4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
+            android:layout_margin="2dp" android:background="@drawable/chip" android:textColor="@color/chip_text"
+            android:textOn="F" android:textOff="F" android:textSize="14sp" android:checked="true" android:stateListAnimator="@null" />
+        <ToggleButton android:id="@+id/wd5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
+            android:layout_margin="2dp" android:background="@drawable/chip" android:textColor="@color/chip_text"
+            android:textOn="S" android:textOff="S" android:textSize="14sp" android:checked="true" android:stateListAnimator="@null" />
+        <ToggleButton android:id="@+id/wd6" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
+            android:layout_margin="2dp" android:background="@drawable/chip" android:textColor="@color/chip_text"
+            android:textOn="S" android:textOff="S" android:textSize="14sp" android:checked="true" android:stateListAnimator="@null" />
+    </LinearLayout>
+    <TextView android:id="@+id/weekday_hint" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="4dp" />
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="@string/length_label" android:layout_marginTop="8dp" android:textColor="@color/text_secondary" />
-    <RadioGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <RadioGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
         <RadioButton android:id="@+id/by_days" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/by_days" android:layout_marginEnd="16dp" />
+            android:text="@string/by_days" />
         <RadioButton android:id="@+id/by_end" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/by_end" />
+        <RadioButton android:id="@+id/by_forever" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/by_forever" />
     </RadioGroup>
     <EditText android:id="@+id/days" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:hint="@string/days_hint" android:inputType="number" android:maxLength="4" />

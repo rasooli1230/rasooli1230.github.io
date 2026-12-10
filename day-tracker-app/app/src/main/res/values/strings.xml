@@ -10,8 +10,8 @@
     <string name="mark_done">Mark done</string>
     <string name="undo">Undo</string>
     <plurals name="starts_in">
-        <item quantity="one">Starts tomorrow (%2$s) · %3$d days</item>
-        <item quantity="other">Starts in %1$d days (%2$s) · %3$d days</item>
+        <item quantity="one">Starts tomorrow (%2$s)</item>
+        <item quantity="other">Starts in %1$d days (%2$s)</item>
     </plurals>
     <string name="widget_summary">%1$d/%2$d done today</string>
     <string name="widget_active">Day %1$d of %2$d · %3$d left</string>
@@ -35,10 +35,25 @@
     <string name="delete">Delete</string>
     <string name="delete_confirm">Delete \"%1$s\"?</string>
     <string name="date_range">%1$s → %2$s</string>
-    <string name="status_active">Day %1$d of %2$d · done %3$d days · %4$d left</string>
+    <string name="status_active">Day %1$d of %2$d · done %3$d · %4$d days left</string>
     <string name="finished">Finished! Done %1$d of %2$d days</string>
     <string name="mark_done_today">Mark today as done</string>
     <string name="done_undo">✓ Done today (tap to undo)</string>
     <string name="perm_denied">Allow notifications in Settings so your tasks can show in the notification bar.</string>
     <string name="hint">Tap a task to edit or delete it.</string>
+    <string name="weekdays_label">Which days?</string>
+    <string name="by_forever">No end date (keep going)</string>
+    <string name="summary_forever">From %1$s, no end date\n%2$s</string>
+    <string name="summary_days">%1$s → %2$s\n%3$d days · %4$s (%5$d times)</string>
+    <string name="need_weekday">Pick at least one day of the week</string>
+    <string name="summary_title">Today: %1$d of %2$d done</string>
+    <string name="nothing_today">Nothing due today</string>
+    <string name="next_up">Next: %1$s on %2$s</string>
+    <string name="next_on">Next: %1$s</string>
+    <string name="day_of">Day %1$d of %2$d</string>
+    <string name="done_today">Done for today</string>
+    <string name="not_done_yet">Not done yet</string>
+    <string name="status_forever">%1$s · done %2$d times</string>
+    <string name="not_today">Not today · next %1$s</string>
+    <string name="since">Since %1$s · no end date</string>
 </resources>

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
 import java.time.LocalDate
@@ -16,7 +17,8 @@ import java.time.ZoneId
 
 object Notifier {
     private const val CHANNEL = "daily_tasks"
-    private const val EMPTY_ID = 999_999
+    private const val GROUP = "today"
+    private const val SUMMARY_ID = 999_999
 
     fun struck(text: String): CharSequence = SpannableString(text).apply {
         setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -47,25 +49,56 @@ object Notifier {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    /** Re-posts every notification, updates widgets and schedules the next midnight refresh. */
+    /** Re-posts the notification group, updates widgets and schedules the next midnight refresh. */
     fun refreshAll(ctx: Context) {
         ensureChannel(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val today = Store.today()
-        val tasks = Store.sorted(Store.load(ctx)).filter { it.state(today) != TaskState.FINISHED }
-        val keep = mutableSetOf<Int>()
+        val all = Store.sorted(Store.load(ctx))
+        val due = all.filter { it.isDueToday(today) }
+        val keep = mutableSetOf(SUMMARY_ID)
 
-        if (tasks.isEmpty()) {
-            nm.notify(EMPTY_ID, base(ctx)
-                .setContentTitle(ctx.getString(R.string.no_tasks_title))
-                .setContentText(ctx.getString(R.string.no_tasks_text))
+        if (due.isEmpty()) {
+            // Nothing to do today: one plain notification so the bar entry is always there.
+            val next = all.mapNotNull { t -> t.nextDueDay(today + 1)?.let { it to t } }.minByOrNull { it.first }
+            nm.notify(SUMMARY_ID, base(ctx)
+                .setSmallIcon(if (all.isEmpty()) R.drawable.ic_stat_circle else R.drawable.ic_stat_check)
+                .setContentTitle(ctx.getString(if (all.isEmpty()) R.string.no_tasks_title else R.string.nothing_today))
+                .setContentText(
+                    if (all.isEmpty()) ctx.getString(R.string.no_tasks_text)
+                    else if (next != null) ctx.getString(R.string.next_up, next.second.name, Store.shortDate(next.first))
+                    else ctx.getString(R.string.no_tasks_text))
                 .build())
-            keep.add(EMPTY_ID)
         } else {
-            tasks.forEachIndexed { index, task ->
-                nm.notify(task.id, build(ctx, task, today, index))
+            val doneCount = due.count { it.isDoneToday(today) }
+            val allDone = doneCount == due.size
+
+            // One child notification per task, all bundled into the same group.
+            due.forEachIndexed { index, task ->
+                nm.notify(task.id, child(ctx, task, today, index))
                 keep.add(task.id)
             }
+
+            // Group summary: lists every task, shown when the group is collapsed.
+            val inbox = Notification.InboxStyle()
+            due.forEach { t ->
+                inbox.addLine(if (t.isDoneToday(today)) struck("✓  " + t.name) else "○  " + t.name)
+            }
+            val title = ctx.getString(R.string.summary_title, doneCount, due.size)
+            inbox.setBigContentTitle(title)
+            val line = SpannableStringBuilder()
+            due.forEachIndexed { i, t ->
+                if (i > 0) line.append("   ")
+                line.append(if (t.isDoneToday(today)) struck("✓ " + t.name) else "○ " + t.name)
+            }
+            nm.notify(SUMMARY_ID, base(ctx)
+                .setSmallIcon(if (allDone) R.drawable.ic_stat_check else R.drawable.ic_stat_circle)
+                .setContentTitle(title)
+                .setContentText(line)
+                .setStyle(inbox)
+                .setGroup(GROUP)
+                .setGroupSummary(true)
+                .build())
         }
         try {
             nm.activeNotifications.filter { it.id !in keep }.forEach { nm.cancel(it.id) }
@@ -76,7 +109,6 @@ object Notifier {
     }
 
     private fun base(ctx: Context): Notification.Builder = Notification.Builder(ctx, CHANNEL)
-        .setSmallIcon(R.drawable.ic_stat_check)
         .setColor(ctx.getColor(R.color.primary))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
@@ -86,32 +118,27 @@ object Notifier {
         // If the user swipes it away (possible on Android 14+), put it straight back.
         .setDeleteIntent(refreshIntent(ctx, 1))
 
-    private fun build(ctx: Context, task: Task, today: Long, index: Int): Notification {
-        val b = base(ctx).setSortKey(String.format("%03d", index))
-        when (task.state(today)) {
-            TaskState.UPCOMING -> {
-                val inDays = (task.startDay - today).toInt()
-                b.setContentTitle(task.name)
-                    .setContentText(ctx.resources.getQuantityString(R.plurals.starts_in, inDays, inDays, Store.shortDate(task.startDay), task.days))
-            }
-            else -> {
-                val done = task.isDoneToday(today)
-                val day = task.dayNumber(today)
-                b.setContentTitle(if (done) struck("✓ " + task.name) else task.name)
-                    .setContentText(
-                        if (done) struck(ctx.getString(R.string.notif_done, day, task.days))
-                        else ctx.getString(R.string.notif_todo, day, task.days)
-                    )
-                    .setSubText(ctx.getString(R.string.ends_on, Store.shortDate(task.endDay)))
-                    .setProgress(task.days, day, false)
-                    .addAction(
-                        Notification.Action.Builder(
-                            Icon.createWithResource(ctx, R.drawable.ic_stat_check),
-                            ctx.getString(if (done) R.string.undo else R.string.mark_done),
-                            toggleIntent(ctx, task.id)
-                        ).build()
-                    )
-            }
+    private fun child(ctx: Context, task: Task, today: Long, index: Int): Notification {
+        val done = task.isDoneToday(today)
+        val info = if (task.forever) task.weekdayLabel()
+                   else ctx.getString(R.string.day_of, task.scheduledCount(today), task.scheduledCount())
+        val status = ctx.getString(if (done) R.string.done_today else R.string.not_done_yet)
+        val b = base(ctx)
+            .setSmallIcon(if (done) R.drawable.ic_stat_check else R.drawable.ic_stat_circle)
+            .setGroup(GROUP)
+            .setSortKey(String.format("%03d", index))
+            .setContentTitle(if (done) struck("✓ " + task.name) else "○ " + task.name)
+            .setContentText(if (done) struck("$info · $status") else "$info · $status")
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(ctx, if (done) R.drawable.ic_stat_circle else R.drawable.ic_stat_check),
+                    ctx.getString(if (done) R.string.undo else R.string.mark_done),
+                    toggleIntent(ctx, task.id)
+                ).build()
+            )
+        if (!task.forever) {
+            b.setSubText(ctx.getString(R.string.ends_on, Store.shortDate(task.endDay)))
+                .setProgress(task.scheduledCount(), task.scheduledCount(today), false)
         }
         return b.build()
     }

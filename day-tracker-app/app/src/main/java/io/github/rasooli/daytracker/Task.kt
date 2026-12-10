@@ -3,19 +3,26 @@ package io.github.rasooli.daytracker
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 enum class TaskState { UPCOMING, ACTIVE, FINISHED }
+
+const val ALL_WEEKDAYS = 0b1111111
 
 data class Task(
     val id: Int,
     var name: String,
-    var startDay: Long,          // LocalDate.toEpochDay()
-    var days: Int,
-    val done: MutableSet<Long> = mutableSetOf()
+    var startDay: Long,              // LocalDate.toEpochDay()
+    var days: Int,                   // 0 = no end date (repeats forever)
+    val done: MutableSet<Long> = mutableSetOf(),
+    var weekdays: Int = ALL_WEEKDAYS // bit 0 = Monday … bit 6 = Sunday
 ) {
-    val endDay: Long get() = startDay + days - 1
+    val forever: Boolean get() = days <= 0
+    val endDay: Long get() = if (forever) Long.MAX_VALUE else startDay + days - 1
 
     fun state(today: Long = Store.today()): TaskState = when {
         today < startDay -> TaskState.UPCOMING
@@ -23,13 +30,49 @@ data class Task(
         else -> TaskState.ACTIVE
     }
 
+    fun onWeekday(day: Long): Boolean {
+        val dow = LocalDate.ofEpochDay(day).dayOfWeek.value - 1
+        return weekdays and (1 shl dow) != 0
+    }
+
+    /** True when the task is running and today is one of its chosen weekdays. */
+    fun isDueToday(today: Long = Store.today()) = state(today) == TaskState.ACTIVE && onWeekday(today)
+
     fun dayNumber(today: Long = Store.today()): Int = (today - startDay + 1).toInt()
     fun isDoneToday(today: Long = Store.today()): Boolean = today in done
-    fun doneCount(): Int = done.count { it in startDay..endDay }
     fun daysLeft(today: Long = Store.today()): Int = (endDay - today).toInt().coerceAtLeast(0)
+    fun doneCount(): Int = done.count { it in startDay..endDay && onWeekday(it) }
+
+    /** Number of chosen weekdays between start and [upTo] (inclusive). */
+    fun scheduledCount(upTo: Long = endDay): Int {
+        val last = minOf(upTo, endDay)
+        if (last < startDay) return 0
+        val total = (last - startDay + 1).toInt()
+        val fullWeeks = total / 7
+        var count = fullWeeks * Integer.bitCount(weekdays)
+        var d = startDay + fullWeeks * 7L
+        while (d <= last) { if (onWeekday(d)) count++; d++ }
+        return count
+    }
+
+    fun nextDueDay(from: Long): Long? {
+        if (weekdays == 0) return null
+        var d = maxOf(from, startDay)
+        repeat(8) { if (d > endDay) return null; if (onWeekday(d)) return d; d++ }
+        return null
+    }
+
+    fun weekdayLabel(): String = when (weekdays) {
+        ALL_WEEKDAYS -> "Every day"
+        0b0011111 -> "Weekdays"
+        0b1100000 -> "Weekends"
+        else -> DayOfWeek.values().filter { weekdays and (1 shl (it.value - 1)) != 0 }
+            .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
+    }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("name", name); put("start", startDay); put("days", days)
+        put("weekdays", weekdays)
         put("done", JSONArray(done.sorted()))
     }
 
@@ -38,7 +81,8 @@ data class Task(
             val arr = o.optJSONArray("done") ?: JSONArray()
             val set = mutableSetOf<Long>()
             for (i in 0 until arr.length()) set.add(arr.getLong(i))
-            return Task(o.getInt("id"), o.getString("name"), o.getLong("start"), o.getInt("days"), set)
+            return Task(o.getInt("id"), o.getString("name"), o.getLong("start"), o.getInt("days"), set,
+                o.optInt("weekdays", ALL_WEEKDAYS))
         }
     }
 }
@@ -50,7 +94,7 @@ object Store {
 
     fun today(): Long = LocalDate.now().toEpochDay()
 
-    private val shortFmt = DateTimeFormatter.ofPattern("MMM d")
+    private val shortFmt = DateTimeFormatter.ofPattern("EEE, MMM d")
     private val longFmt = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy")
     fun shortDate(day: Long): String = LocalDate.ofEpochDay(day).format(shortFmt)
     fun longDate(day: Long): String = LocalDate.ofEpochDay(day).format(longFmt)
@@ -74,18 +118,24 @@ object Store {
         return id
     }
 
-    /** Tasks in display order: active first, then upcoming, then finished. */
+    /** Display order: due today (not done first), then not today, upcoming, finished. */
     fun sorted(tasks: List<Task>): List<Task> {
         val t = today()
-        return tasks.sortedWith(compareBy<Task>({ it.state(t).let { s -> when (s) {
-            TaskState.ACTIVE -> 0; TaskState.UPCOMING -> 1; TaskState.FINISHED -> 2 } } }, { it.startDay }, { it.id }))
+        return tasks.sortedWith(compareBy<Task>({
+            when {
+                it.isDueToday(t) -> 1
+                it.state(t) == TaskState.ACTIVE -> 2
+                it.state(t) == TaskState.UPCOMING -> 3
+                else -> 4
+            }
+        }, { it.startDay }, { it.id }))
     }
 
     fun toggleToday(ctx: Context, id: Int) {
         val tasks = load(ctx)
         val task = tasks.firstOrNull { it.id == id } ?: return
         val t = today()
-        if (task.state(t) != TaskState.ACTIVE) return
+        if (!task.isDueToday(t)) return
         if (!task.done.remove(t)) task.done.add(t)
         save(ctx, tasks)
     }

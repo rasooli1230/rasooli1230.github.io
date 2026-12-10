@@ -18,6 +18,7 @@ import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ToggleButton
 import java.time.LocalDate
 
 class MainActivity : Activity() {
@@ -94,26 +95,43 @@ class MainActivity : Activity() {
         val startBtn = v.findViewById<Button>(R.id.start_date)
         val byDays = v.findViewById<RadioButton>(R.id.by_days)
         val byEnd = v.findViewById<RadioButton>(R.id.by_end)
+        val byForever = v.findViewById<RadioButton>(R.id.by_forever)
         val daysInput = v.findViewById<EditText>(R.id.days)
         val endBtn = v.findViewById<Button>(R.id.end_date)
         val summary = v.findViewById<TextView>(R.id.summary)
+        val weekdayHint = v.findViewById<TextView>(R.id.weekday_hint)
+        val chips = listOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
+            .map { v.findViewById<ToggleButton>(it) }
 
         var start = existing?.startDay ?: Store.today()
-        var end = existing?.endDay ?: (start + 29)
+        var end = if (existing != null && !existing.forever) existing.endDay else start + 29
         name.setText(existing?.name ?: "")
-        daysInput.setText(((existing?.days) ?: 30).toString())
+        daysInput.setText((existing?.days?.takeIf { it > 0 } ?: 30).toString())
+        val initialWeekdays = existing?.weekdays ?: ALL_WEEKDAYS
+        chips.forEachIndexed { i, c -> c.isChecked = initialWeekdays and (1 shl i) != 0 }
 
-        fun days(): Int? = if (byDays.isChecked) daysInput.text.toString().toIntOrNull()
-                           else (end - start + 1).toInt()
+        fun weekdays(): Int = chips.foldIndexed(0) { i, acc, c -> if (c.isChecked) acc or (1 shl i) else acc }
+        fun days(): Int? = when {
+            byForever.isChecked -> 0
+            byDays.isChecked -> daysInput.text.toString().toIntOrNull()?.takeIf { it >= 1 }
+            else -> (end - start + 1).toInt().takeIf { it >= 1 }
+        }
 
         fun refresh() {
             startBtn.text = Store.longDate(start)
             endBtn.text = Store.longDate(end)
             daysInput.visibility = if (byDays.isChecked) View.VISIBLE else View.GONE
             endBtn.visibility = if (byEnd.isChecked) View.VISIBLE else View.GONE
+            val preview = Task(0, "", start, days() ?: 1, weekdays = weekdays())
+            weekdayHint.text = if (weekdays() == 0) getString(R.string.need_weekday) else preview.weekdayLabel()
             val d = days()
-            summary.text = if (d == null || d < 1) getString(R.string.invalid_days)
-                           else getString(R.string.summary, Store.longDate(start), Store.longDate(start + d - 1), d)
+            summary.text = when {
+                weekdays() == 0 -> getString(R.string.need_weekday)
+                d == null -> getString(R.string.invalid_days)
+                d == 0 -> getString(R.string.summary_forever, Store.longDate(start), preview.weekdayLabel())
+                else -> getString(R.string.summary_days, Store.longDate(start), Store.longDate(preview.endDay), d,
+                    preview.weekdayLabel(), preview.scheduledCount())
+            }
         }
 
         fun pick(initial: Long, onPicked: (Long) -> Unit) {
@@ -124,14 +142,14 @@ class MainActivity : Activity() {
 
         startBtn.setOnClickListener { pick(start) { start = it; if (end < start) end = start } }
         endBtn.setOnClickListener { pick(end) { end = it } }
-        byDays.setOnCheckedChangeListener { _, _ -> refresh() }
-        byEnd.setOnCheckedChangeListener { _, _ -> refresh() }
+        listOf(byDays, byEnd, byForever).forEach { it.setOnCheckedChangeListener { _, _ -> refresh() } }
+        chips.forEach { it.setOnCheckedChangeListener { _, _ -> refresh() } }
         daysInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun afterTextChanged(s: android.text.Editable?) = refresh()
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
-        byDays.isChecked = true
+        if (existing?.forever == true) byForever.isChecked = true else byDays.isChecked = true
         refresh()
 
         val dialog = AlertDialog.Builder(this)
@@ -144,14 +162,16 @@ class MainActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val n = name.text.toString().trim()
                 val d = days()
+                val w = weekdays()
                 when {
                     n.isEmpty() -> name.error = getString(R.string.need_name)
-                    d == null || d < 1 -> Toast.makeText(this, R.string.invalid_days, Toast.LENGTH_SHORT).show()
+                    w == 0 -> Toast.makeText(this, R.string.need_weekday, Toast.LENGTH_SHORT).show()
+                    d == null -> Toast.makeText(this, R.string.invalid_days, Toast.LENGTH_SHORT).show()
                     else -> {
                         val all = Store.load(this)
                         val t = all.firstOrNull { it.id == existing?.id }
-                        if (t != null) { t.name = n; t.startDay = start; t.days = d }
-                        else all.add(Task(Store.newId(this), n, start, d))
+                        if (t != null) { t.name = n; t.startDay = start; t.days = d; t.weekdays = w }
+                        else all.add(Task(Store.newId(this), n, start, d, weekdays = w))
                         Store.save(this, all)
                         changed()
                         dialog.dismiss()
@@ -177,38 +197,50 @@ class MainActivity : Activity() {
             val progress = v.findViewById<ProgressBar>(R.id.progress)
             val toggle = v.findViewById<Button>(R.id.toggle)
 
-            dates.text = getString(R.string.date_range, Store.longDate(task.startDay), Store.longDate(task.endDay))
-            progress.max = task.days
+            val range = if (task.forever) getString(R.string.since, Store.longDate(task.startDay))
+                        else getString(R.string.date_range, Store.longDate(task.startDay), Store.longDate(task.endDay))
+            dates.text = range + "\n" + task.weekdayLabel()
+            progress.visibility = if (task.forever) View.GONE else View.VISIBLE
+            progress.max = maxOf(1, task.scheduledCount())
             toggle.setOnClickListener { Store.toggleToday(this@MainActivity, task.id); changed() }
+            toggle.visibility = View.GONE
+            val done = task.isDueToday(today) && task.isDoneToday(today)
 
             when (task.state(today)) {
                 TaskState.UPCOMING -> {
                     val inDays = (task.startDay - today).toInt()
-                    title.text = task.name
-                    status.text = resources.getQuantityString(R.plurals.starts_in, inDays, inDays, Store.shortDate(task.startDay), task.days)
+                    status.text = resources.getQuantityString(R.plurals.starts_in, inDays, inDays,
+                        Store.shortDate(task.startDay), if (task.forever) 0 else task.days)
                     progress.progress = 0
-                    toggle.visibility = View.GONE
                 }
                 TaskState.FINISHED -> {
-                    title.text = task.name
-                    status.text = getString(R.string.finished, task.doneCount(), task.days)
-                    progress.progress = task.days
-                    toggle.visibility = View.GONE
+                    status.text = getString(R.string.finished, task.doneCount(), task.scheduledCount())
+                    progress.progress = progress.max
                 }
                 TaskState.ACTIVE -> {
-                    val done = task.isDoneToday(today)
-                    val day = task.dayNumber(today)
-                    title.text = if (done) Notifier.struck(task.name) else task.name
-                    status.text = getString(R.string.status_active, day, task.days, task.doneCount(), task.daysLeft(today))
-                    progress.progress = day
-                    toggle.visibility = View.VISIBLE
-                    toggle.text = getString(if (done) R.string.done_undo else R.string.mark_done_today)
-                    toggle.isActivated = done
-                    toggle.setBackgroundResource(if (done) R.drawable.btn_done else R.drawable.btn_todo)
-                    toggle.setTextColor(getColor(if (done) R.color.primary else R.color.on_primary))
+                    progress.progress = task.scheduledCount(today)
+                    status.text = when {
+                        !task.isDueToday(today) -> getString(R.string.not_today,
+                            task.nextDueDay(today)?.let { Store.shortDate(it) } ?: "-")
+                        task.forever -> getString(R.string.status_forever, getString(R.string.not_done_yet).takeIf { !done }
+                            ?: getString(R.string.done_today), task.doneCount())
+                        else -> getString(R.string.status_active, task.scheduledCount(today), task.scheduledCount(),
+                            task.doneCount(), task.daysLeft(today))
+                    }
+                    if (task.isDueToday(today)) {
+                        toggle.visibility = View.VISIBLE
+                        toggle.text = getString(if (done) R.string.done_undo else R.string.mark_done_today)
+                        toggle.setBackgroundResource(if (done) R.drawable.btn_done else R.drawable.btn_todo)
+                        toggle.setTextColor(getColor(if (done) R.color.primary else R.color.on_primary))
+                    }
                 }
             }
-            title.setTextColor(getColor(if (task.state(today) == TaskState.ACTIVE && task.isDoneToday(today)) R.color.text_muted else R.color.text_primary))
+            title.text = when {
+                done -> Notifier.struck("✓ " + task.name)
+                task.isDueToday(today) -> "○ " + task.name
+                else -> task.name
+            }
+            title.setTextColor(getColor(if (done || !task.isDueToday(today)) R.color.text_muted else R.color.text_primary))
             return v
         }
     }

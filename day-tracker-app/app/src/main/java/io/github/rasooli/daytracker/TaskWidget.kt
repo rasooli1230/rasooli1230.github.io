@@ -28,28 +28,33 @@ class TaskWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_header, Notifier.openAppIntent(ctx))
             views.removeAllViews(R.id.widget_rows)
 
-            val active = tasks.filter { it.state(today) == TaskState.ACTIVE }
-            val doneCount = active.count { it.isDoneToday(today) }
+            val due = tasks.filter { it.isDueToday(today) }
+            val doneCount = due.count { it.isDoneToday(today) }
             views.setTextViewText(R.id.widget_summary,
-                if (active.isEmpty()) "" else ctx.getString(R.string.widget_summary, doneCount, active.size))
+                if (due.isEmpty()) "" else ctx.getString(R.string.widget_summary, doneCount, due.size))
 
             views.setViewVisibility(R.id.widget_empty, if (tasks.isEmpty()) View.VISIBLE else View.GONE)
             views.setOnClickPendingIntent(R.id.widget_empty, Notifier.openAppIntent(ctx))
 
             tasks.take(MAX_ROWS).forEach { task ->
                 val row = RemoteViews(ctx.packageName, R.layout.widget_row)
-                if (task.state(today) == TaskState.UPCOMING) {
-                    row.setTextViewText(R.id.row_title, task.name)
-                    row.setTextViewText(R.id.row_sub, ctx.getString(R.string.widget_upcoming, Store.shortDate(task.startDay), task.days))
-                    row.setImageViewResource(R.id.row_check, R.drawable.ic_clock)
-                    row.setOnClickPendingIntent(R.id.row_root, Notifier.openAppIntent(ctx))
-                } else {
+                if (task.isDueToday(today)) {
                     val done = task.isDoneToday(today)
+                    val sub = if (task.forever) task.weekdayLabel()
+                              else ctx.getString(R.string.widget_active, task.scheduledCount(today), task.scheduledCount(), task.daysLeft(today))
                     row.setTextViewText(R.id.row_title, if (done) Notifier.struck(task.name) else task.name)
-                    row.setTextViewText(R.id.row_sub, ctx.getString(R.string.widget_active, task.dayNumber(today), task.days, task.daysLeft(today)))
+                    row.setTextViewText(R.id.row_sub, sub)
                     row.setImageViewResource(R.id.row_check, if (done) R.drawable.ic_check_circle else R.drawable.ic_circle)
                     row.setTextColor(R.id.row_title, ctx.getColor(if (done) R.color.text_muted else R.color.text_primary))
                     row.setOnClickPendingIntent(R.id.row_root, Notifier.toggleIntent(ctx, task.id))
+                } else {
+                    val next = task.nextDueDay(today)
+                    row.setTextViewText(R.id.row_title, task.name)
+                    row.setTextViewText(R.id.row_sub,
+                        if (next != null) ctx.getString(R.string.next_on, Store.shortDate(next)) else task.weekdayLabel())
+                    row.setImageViewResource(R.id.row_check, R.drawable.ic_clock)
+                    row.setTextColor(R.id.row_title, ctx.getColor(R.color.text_muted))
+                    row.setOnClickPendingIntent(R.id.row_root, Notifier.openAppIntent(ctx))
                 }
                 views.addView(R.id.widget_rows, row)
             }
