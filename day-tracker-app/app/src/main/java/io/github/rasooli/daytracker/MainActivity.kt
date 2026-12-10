@@ -201,7 +201,7 @@ class MainActivity : Activity() {
                         else getString(R.string.date_range, Store.longDate(task.startDay), Store.longDate(task.endDay))
             dates.text = range + "\n" + task.weekdayLabel()
             progress.visibility = if (task.forever) View.GONE else View.VISIBLE
-            progress.max = maxOf(1, task.scheduledCount())
+            progress.max = if (task.forever) 1 else maxOf(1, task.scheduledCount())
             toggle.setOnClickListener { Store.toggleToday(this@MainActivity, task.id); changed() }
             toggle.visibility = View.GONE
             val done = task.isDueToday(today) && task.isDoneToday(today)
@@ -218,7 +218,7 @@ class MainActivity : Activity() {
                     progress.progress = progress.max
                 }
                 TaskState.ACTIVE -> {
-                    progress.progress = task.scheduledCount(today)
+                    if (!task.forever) progress.progress = task.scheduledCount(today)
                     status.text = when {
                         !task.isDueToday(today) -> getString(R.string.not_today,
                             task.nextDueDay(today)?.let { Store.shortDate(it) } ?: "-")

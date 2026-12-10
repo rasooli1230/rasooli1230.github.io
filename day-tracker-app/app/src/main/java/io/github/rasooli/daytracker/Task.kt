@@ -40,11 +40,15 @@ data class Task(
 
     fun dayNumber(today: Long = Store.today()): Int = (today - startDay + 1).toInt()
     fun isDoneToday(today: Long = Store.today()): Boolean = today in done
-    fun daysLeft(today: Long = Store.today()): Int = (endDay - today).toInt().coerceAtLeast(0)
+    fun daysLeft(today: Long = Store.today()): Int =
+        if (forever) 0 else (endDay - today).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
     fun doneCount(): Int = done.count { it in startDay..endDay && onWeekday(it) }
 
-    /** Number of chosen weekdays between start and [upTo] (inclusive). */
-    fun scheduledCount(upTo: Long = endDay): Int {
+    /**
+     * Number of chosen weekdays between start and [upTo] (inclusive).
+     * For a task with no end date the default counts up to today, never to "forever".
+     */
+    fun scheduledCount(upTo: Long = if (forever) Store.today() else endDay): Int {
         val last = minOf(upTo, endDay)
         if (last < startDay) return 0
         val total = (last - startDay + 1).toInt()
